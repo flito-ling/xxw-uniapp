@@ -1,0 +1,3 @@
+interface:
+  display_name: "02 页面迁移"
+  short_description: "将指定业务动作实现为 uni-app 页面并完成页面级验证"
