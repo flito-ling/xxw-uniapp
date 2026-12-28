@@ -7,6 +7,7 @@
           <view class="caption">当前身份</view>
           <view class="heading">{{ active.label }}</view>
           <view class="account">{{ account }}</view>
+          <FamilyReports v-if="familyReportsEnabled && active.code !== 'ROLE_STUDENT'" />
           <button v-if="active.code !== 'ROLE_VISITOR'" class="entry" @click="enterWork">进入{{ active.label }}工作台</button>
           <view class="caption">{{ menu.length > 1 ? '切换身份' : '我的身份' }}</view>
           <button v-for="role in menu" :key="role.code" class="role"
@@ -27,6 +28,8 @@ import { pagePermissions } from '../../api/user.js'
 import { logout, session, pageRoles } from '../../utils/session.js'
 import PageState from '../../components/PageState.vue'
 import { openFeature } from '../../utils/work.js'
+import FamilyReports from '../../components/FamilyReports.vue'
+import { familyReportsEnabled } from '../../api/familyReports.js'
 
 const state = ref('loading')
 const account = ref('')

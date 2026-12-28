@@ -1,8 +1,19 @@
 {
   "pages": [
+    // #ifdef PARENT_PREVIEW
+    { "path": "pages/parent/index", "style": { "navigationBarTitleText": "新希望家校 · 预览" } },
+    { "path": "pages/parent/feedback", "style": { "navigationBarTitleText": "考试反馈" } },
+    { "path": "pages/parent/inbox", "style": { "navigationBarTitleText": "消息中心" } },
+    { "path": "pages/parent/academic", "style": { "navigationBarTitleText": "课程与考勤" } },
+    { "path": "pages/parent/report", "style": { "navigationBarTitleText": "阶段报告" } },
+    { "path": "pages/parent/library", "style": { "navigationBarTitleText": "学习资料" } },
+    { "path": "pages/parent/account", "style": { "navigationBarTitleText": "家长服务" } }
+    // #endif
+    // #ifndef PARENT_PREVIEW
     { "path": "pages/login/login", "style": { "navigationBarTitleText": "登录" } },
     { "path": "pages/index/index", "style": { "navigationBarTitleText": "我的账号" } },
     { "path": "pages/work/work", "style": { "navigationBarTitleText": "工作台" } }
+    // #endif
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",

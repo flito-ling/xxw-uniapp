@@ -29,7 +29,11 @@ export async function attendanceDetail(ctx, row) {
 export async function draft(ctx, query) {
   if (query.attendance_date !== today()) throw new Error('只能为今日有效课节签到')
   await ctx.call('attendance:start','/attendance/checkIsAttendanceAvailable',query)
-  const rows = await students(ctx, query.class_id)
+  const rows = (await students(ctx, query.class_id)).filter(s => s.status !== 'COMPLETED' && s.status !== 'DELETED')
+  if (rows.some(s => !['ENROLLED','ABSENT','SUSPENDED','disabled'].includes(s.status))) {
+    throw new Error('班级名单状态异常，请刷新')
+  }
+  if (!rows.some(s => s.status === 'ENROLLED')) throw new Error('班级暂无在读学生')
   return rows.map(s => ({ student: s.account, name: s.real_name || s.account, remark: '',
     status: ['SUSPENDED','ABSENT','disabled'].includes(s.status) ? 'SUSPENDED' : 'ABSENT' }))
 }

@@ -1,0 +1,21 @@
+name: Check business documentation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --legacy-peer-deps
+      - run: npm run docs:check -- --offline
+      - run: npm test
+      - run: node scripts/check-flow-docs.mjs
+        env:
+          DOCS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

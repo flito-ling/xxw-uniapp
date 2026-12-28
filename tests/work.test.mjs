@@ -57,7 +57,8 @@ test('Web 考勤参数、休学锁定、非今日禁止提交', async () => {
   const query = buildAttendanceCheckPayload({ class_id: '1',course_id: '2',id: '3' },day)
   assert.deepEqual(query,{ class_id: 1, course_id: 2,class_course_id: 3,attendance_date: day })
   const rows = await draft({ call: async op => op === 'class:read'
-    ? { students: [{ account: 'demo' }],status: ['ABSENT'] } : null },query)
+    ? { students: [{ account: 'demo' },{account:'active'},{account:'done'}],status: ['ABSENT','ENROLLED','COMPLETED'] } : null },query)
+  assert.deepEqual(rows.map(r => r.student),['demo','active'])
   assert.equal(rows[0].status,'SUSPENDED')
   assert.throws(() => submit({}, { ...query,attendance_date: '2001-01-01' },null,rows),/日期/)
 })

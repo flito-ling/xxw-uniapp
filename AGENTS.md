@@ -1,6 +1,20 @@
 # xxw-uniapp 手机端开发规则
 
+跨端接口、权限和流程变更时核对后端 docs/client-coverage.md 与 docs/client-e2e.md，维护本端真实浏览器用例和业务说明。完整联合回归仅在三端已授权的任务中运行，不访问业务库。
+
+接口操作码按相邻后端 docs/business-index.md 核实，状态、条件必填和异常查 docs/business-rules.md 及对应服务。检查脚本按源码模块匹配专题，不能只更新生成文件。操作码快照与当前源码冲突时先查实际映射，不能直接改权限绕过检查。
+
+每次开发主动核对[调用索引](docs/api-usage.md)和对应业务流程。完成源码与专题变更后运行 npm run docs:sync、npm run docs:check，并复核生成差异。只读任务不运行同步命令。有基线的推送和拉取请求会检查业务源码与专题文档是否一起变更。只改生成索引或导航不能代替专题核对。若确认没有可观察的行为变更，在最新提交正文以 Docs-reviewed: 记录原因。
+
 适用于本仓库所有页面、组件、接口、配置、脚本、测试和文档。每次任务先读本文。可复制的任务入口见 [总提示词](./总提示词.md)。
+
+## 自动维护文档
+
+涉及接口时主动只读执行 `node ../XINXIWANG-develop/backend/scripts/api-show.mjs POST /attendance/startAttendance`，替换为目标方法和路径。核对参数、类型、必填项与响应。动态字段或未注明必填时继续核实服务校验，不在手机端任务中运行后端生成脚本。
+
+每次任务主动执行，无需提醒。先查 [手机端文档导航](docs/README.md) 对应章节，可只读查阅 ../XINXIWANG-develop/backend/docs/business-map.md，并按路径搜索同目录 api-index.md。用结果缩小下文取证范围，保留逐项核实要求。
+
+页面入口、角色范围、调用顺序、字段、状态或错误处理变化时，同次更新手机端已有专题对应小节。家长端接口见 [家长端后端API对接文档](docs/家长端后端API对接文档.md)。无对应专题时按业务建短文并补入口。记录动作、接口、结果、异常和验证依据。只读任务不改文档。交付前检查文档差异与链接，说明同步结果或无需更新的原因。保持下文跨仓库只读边界。
 
 ## 1. 写入边界与人工审核
 
@@ -54,7 +68,7 @@
 | 动作 | 当前实现 | 核对位置 |
 | --- | --- | --- |
 | 登录 | `POST /user/login`，JSON 字符串字段 `username`、`password`，不带旧令牌。成功调用 `Result.success(String)`，令牌在 **message**，禁止把它当提示语显示 | `controller/UserController.java#login`、`pojo/LoginRequestDTO.java`、`result/Result.java`，Web `src/api/user.js`、`src/views/Login.vue` |
-| 登录后确认权限 | 带令牌 `GET /user/me`，当前返回 `Result.success()`，权限在顶层 `permissions`，`data` 可为空。不能假定有姓名、头像等资料 | `UserController#me`、`Result#currentPermissions`，Web `getMe` 和 `Login.vue` |
+| 登录后确认权限 | 带令牌 `GET /user/me`，成功返回 `data.account` 和 `data.roles`，权限在顶层 `permissions`。不能假定有姓名、头像等资料 | `UserController#me`、`Result#currentPermissions`，Web `getMe` 和 `Login.vue` |
 | 工作台课表 | `GET /course/workbench/timetable`，查询参数 `start`、`end` 为 LocalDate。类级权限限 ROOT、ADMINISTRATOR。结束日期不得早于起始日期，且必须早于起始日期加一年。不能据此开放教师、学生课表 | `controller/WorkbenchController.java#timetable`、`service/WorkbenchResources.java#timetable`，Web `src/api/workbench.js`、`src/components/schedule/Timetable.vue` |
 
 ## 6. 交付检查
