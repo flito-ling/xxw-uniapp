@@ -1,6 +1,6 @@
-// 角色优先级与名称来源于 Web src/utils/permission.js
+// 角色优先级与 Web src/utils/permission.js 一致，手机端将教导显示为教务。
 const roles = [
-  ['ROLE_ROOT', '管理员'], ['ROLE_ADMINISTRATOR', '教导'],
+  ['ROLE_ROOT', '管理员'], ['ROLE_ADMINISTRATOR', '教务'],
   ['ROLE_TEACHER', '教师'], ['ROLE_STUDENT', '学生'], ['ROLE_VISITOR', '访客']
 ]
 
@@ -25,7 +25,7 @@ export const sessionRevision = () => revision
 
 export function session() {
   const saved = uni.getStorageSync(key)
-  if (current && saved?.token === current.token && saved.account === current.account) return current
+  if (current && saved?.token === current.token && saved.account === current.account && saved.role === current.role) return current
   if (!current && !saved) return null
   const valid = typeof saved?.token === 'string' && saved.token.trim() &&
     typeof saved.account === 'string' && saved.account.trim()
@@ -34,8 +34,9 @@ export function session() {
   return current
 }
 
-export function saveSession(account, token) {
+export function saveSession(account, token, role) {
   const next = { account, token }
+  if (role) next.role = role
   try {
     uni.setStorageSync(key, next)
   } catch {
@@ -45,9 +46,10 @@ export function saveSession(account, token) {
   current = next
 }
 
-export function logout(expired = false) {
+export function logout(expired = false, passwordState = '') {
   revision++
   current = null
   uni.removeStorageSync(key)
-  uni.reLaunch({ url: '/pages/login/login' + (expired ? '?expired=1' : '') })
+  const query = expired ? '?expired=1' : ['changed','unknown'].includes(passwordState) ? '?passwordState='+passwordState : ''
+  uni.reLaunch({ url: '/pages/login/login' + query })
 }

@@ -1,0 +1,28 @@
+import {readFileSync,readdirSync} from 'node:fs'
+import {join} from 'node:path'
+
+const dir=process.argv[2] || 'dist/build/mp-weixin'
+const read=path=>readFileSync(join(dir,path),'utf8')
+const project=JSON.parse(read('project.config.json'))
+const pages=JSON.parse(read('app.json')).pages
+const issues=[]
+if(project.projectname!=='新希望家校')issues.push('核对应用名称')
+if(!/^wx[0-9a-f]{16}$/i.test(project.appid))issues.push('请配置学校微信 AppID')
+if(project.setting?.urlCheck!==true)issues.push('请开启请求域名校验')
+if(!pages.includes('pages/family/home')||!pages.includes('pages/login/login'))issues.push('缺少正式入口')
+if(pages.some(p=>p.startsWith('pages/parent/')))issues.push('禁止发布预览包')
+for(const name of readdirSync(dir,{recursive:true}).filter(n=>/\.(js|json|wxml)$/.test(n))){
+  if(/林知夏|林小满|启航一班/.test(read(name)))issues.push('发现预览记录 '+name)
+}
+if(pages.includes('pages/family/home')){
+  const api=read('api/parentPortal.js')
+  if(!/exports\.portalEnabled\s*=\s*(?:!0|true)\b/.test(api))issues.push('请启用 VITE_PARENT_PORTAL 并核对编译结果')
+  const request=read('utils/request.js')
+  const base=key=>request.match(new RegExp(key+'\\s*:\\s*"([^"]*)"'))?.[1]
+  const url=base('VITE_MP_API_BASE_URL')||base('VITE_API_BASE_URL')
+  if(!URL.canParse(url)||new URL(url).protocol!=='https:')issues.push('请配置 HTTPS 接口地址')
+  else console.log('请在微信控制台核对请求与资料接口域名',new URL(url).origin)
+}
+console.log('应用',project.projectname,'域名校验',project.setting?.urlCheck,'发现问题',issues.length)
+for(const issue of issues)console.error(issue)
+if(issues.length)process.exitCode=1

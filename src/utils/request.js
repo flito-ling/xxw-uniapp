@@ -15,25 +15,28 @@ function failure(kind, message, code) {
 }
 
 export async function request(path, {
-  method = 'GET', data, auth = true, token, file = false, onDenied, onPermissions
+  method = 'GET', data, auth = true, token, file = false, onDenied, onPermissions, role, uploadPath, idempotencyKey
 } = {}) {
   const owner = auth && !token ? session() : null
   if (auth && !owner && !token) throw failure('auth', '请先登录', 401)
   const header = auth ? { Authorization: 'Bearer ' + (token || owner.token) } : {}
+  if (owner && (role || owner.role)) header['X-Active-Role'] = role || owner.role
+  if (idempotencyKey) header['Idempotency-Key'] = idempotencyKey
   const url = apiBase({
     UNI_PLATFORM: process.env.UNI_PLATFORM,
     VITE_API_BASE_URL: import.meta.env?.VITE_API_BASE_URL ?? process.env.VITE_API_BASE_URL,
     VITE_MP_API_BASE_URL: import.meta.env?.VITE_MP_API_BASE_URL
   }) + path
   const response = await new Promise((resolve, reject) => {
-    uni.request({
-      url, method, data, header, timeout: 15000,
-      dataType: 'text', responseType: file ? 'arraybuffer' : 'text',
+    const transport = {
+      url, header, timeout: uploadPath ? 60000 : 15000,
       success: resolve,
       fail: err => reject(/timeout/i.test(err.errMsg)
         ? failure('timeout', method === 'GET' ? '请求超时，请重试' : '请求超时，提交结果未知')
         : failure('network', '网络连接失败，请检查网络后重试'))
-    })
+    }
+    if (uploadPath) uni.uploadFile({...transport,filePath:uploadPath,name:'file'})
+    else uni.request({...transport,method,data,dataType:'text',responseType:file?'arraybuffer':'text'})
   })
   if (owner && owner !== session()) throw failure('stale', '账号已切换')
   const { statusCode, data: raw } = response

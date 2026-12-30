@@ -28,7 +28,7 @@ module.exports = async ({ page, origin, check, width }) => {
     }
     assert.equal(req.method(), 'GET')
     assert.equal(req.headers().authorization, 'Bearer fixture')
-    return route.fulfill({ headers, json: expired ? { code: 401 } : { code: 200, permissions, data: null } })
+    return route.fulfill({ headers, json: expired ? { code: 401 } : { code: 200, permissions, data: { real_name: '李华' } } })
   })
   await page.goto(origin + '/#/pages/index/index')
   await check('登录页', submit)
@@ -49,7 +49,7 @@ module.exports = async ({ page, origin, check, width }) => {
   await page.waitForFunction(() => document.querySelectorAll('input')[1].value === '', null, { timeout: 1000 })
   await password.fill(' test ')
   await password.press('Enter')
-  await check('角色首页', exact('demo'))
+  await check('角色首页', exact('李华'))
   assert.equal(logins, 2)
   assert.equal(await page.locator('.heading').innerText(), '管理员')
   await shot('roles')
@@ -68,11 +68,11 @@ module.exports = async ({ page, origin, check, width }) => {
   })
   await shot('dialog')
   await exact('取消').tap()
-  await check('取消退出', exact('demo'))
+  await check('取消退出', exact('李华'))
   permissions = ['ROLE_STUDENT']
   await page.reload()
   await check('权限刷新', page.locator('.heading').getByText('学生'))
-  assert.equal(await page.locator('.role').count(), 1)
+  assert.equal(await page.locator('.role').count(), 0)
   expired = true
   await page.reload()
   await check('业务过期', exact('登录已失效，请重新登录'))

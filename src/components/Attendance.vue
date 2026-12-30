@@ -1,6 +1,6 @@
 <template>
   <view v-if="!mode">
-    <view class="row">
+    <view class="row tabs">
       <button class="link" :class="{ muted: past }" @click="switchTab(false)">今日点名</button>
       <button class="link" :class="{ muted: !past }" @click="switchTab(true)">历史考勤</button>
       <button class="link" @click="load()">刷新</button>
@@ -16,10 +16,14 @@
   <template v-else-if="!mode">
     <PageState v-if="!items.length" state="empty" :message="past ? '当天没有考勤记录' : '今日暂无授课安排'" />
     <view v-for="r in items" :key="r.key" class="sheet">
-      <view class="tag">{{ r.day }}　{{ r.start_time?.slice(0,5) }}</view>
-      <view class="section">{{ r.course_name }} · {{ r.class_name }}</view>
+      <view class="row">
+        <text class="tag">{{ r.day }}　{{ r.start_time?.slice(0,5) }}</text>
+        <text class="caption">{{ r.saved ? '已登记' : '待考勤' }}</text>
+      </view>
+      <view class="section">{{ r.course_name }}</view>
+      <view class="caption">{{ r.class_name }}</view>
       <view v-if="r.saved" class="caption">已考勤 · 出勤 {{ r.saved.present_count }} · 缺勤 {{ r.saved.absent_count }}</view>
-      <button v-if="r.saved ? ctx.can('attendance:detail') : ctx.can('attendance:start')" class="link" @click="open(r)">
+      <button v-if="r.saved ? ctx.can('attendance:detail') : ctx.can('attendance:start')" class="link attendance-action" @click="open(r)">
         {{ r.saved ? '查看明细' : '开始点名' }}
       </button>
       <text v-else class="caption">暂无操作权限</text>
@@ -155,8 +159,12 @@ function confirm() {
 load()
 </script>
 <style scoped>
+.sheet .attendance-action { background: #e9f2ff; font-weight: 600; margin-top: 20rpx; border-radius: 18rpx; }
 .mark { margin: 12rpx 0; padding: 0; width: 23%; font-size: 27rpx; line-height: 44px; background: #edf3fb; color: #324d72; }
 .chosen { color: white; background: #175ac5; }
 .remark { min-height: 44px; border-top: 1px solid #edf3fb; font-size: 28rpx; }
-.muted { color: #536683; }
+.tabs { padding: 8rpx; background: white; border-radius: 24rpx; margin-bottom: 24rpx; }
+.tabs .link { flex: 1; padding: 0; border-radius: 18rpx; }
+.tabs .link:not(.muted):first-child, .tabs .link:not(.muted):nth-child(2) { background: #e8f1ff; font-weight: 600; }
+.tabs .link.muted { color: #536683; }
 </style>

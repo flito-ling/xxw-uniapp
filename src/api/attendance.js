@@ -19,6 +19,14 @@ export function buildAttendanceCheckPayload(row, day) {
 export const history = (ctx, query) =>
   ctx.call('attendance:read','/attendance/getAttendanceInfo',query).then(list)
 
+export async function absences(ctx) {
+  const rows = list(await ctx.call('attendance:read','/attendance/getAbsentRecord/' + encodeURIComponent(ctx.account)))
+  if (rows.some(r => r.student !== ctx.account || !['ABSENT','LEAVE'].includes(r.status))) {
+    throw new Error('考勤记录与当前账号或查询范围不符')
+  }
+  return rows
+}
+
 export async function attendanceDetail(ctx, row) {
   const data = list(await ctx.call('attendance:detail','/attendance/getAttendanceRecordInfo/' + row.id))
   const roster = await students(ctx, row.class_id)

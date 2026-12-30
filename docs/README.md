@@ -1,5 +1,7 @@
 # 手机端文档导航
 
+[手机端三阶段开发计划](手机端三阶段开发计划.md)列出已确认的功能取舍、任务依赖和验收条件。当前实现以业务流程与源码为准。
+
 三端工作区可查相邻后端 docs/client-coverage.md 和 docs/client-e2e.md。联合回归使用 H2、真实浏览器和本机 HTTP，独立前端测试不替代联合验证。
 
 先查[手机端业务流程](业务流程.md)，再按操作权限查[前端调用索引](api-usage.md)。
@@ -10,11 +12,13 @@
 | --- | --- |
 | 登录、课表、考勤和学习 | src/api/user.js、school.js、attendance.js、study.js，及对应页面和测试 |
 | 家长学习报告 | [已接入的只读查询](家长端后端API对接文档.md) 和 src/api/familyReports.js。需要前后端开关和服务端绑定 |
-| 家长小程序设计 | [开发计划](家长端小程序开发计划.md)、[交互原型](parent-prototype.html) 及对接文档第 2 节起的提案。原型示例和 /parent/v1 拟议接口不能当作已部署能力 |
+| 家长微信入口 | [家长服务与验收](家长端后端API对接文档.md) 对应 src/pages/family/home.vue 和 src/api/parentPortal.js。默认关闭，独立于[预览原型](parent-prototype.html)及[初版设计](家长端小程序开发计划.md) |
 
-从手机端仓库根目录运行 `node ../XINXIWANG-develop/backend/scripts/api-show.mjs GET /learning-reports/family` 即可只读查阅接口。该请求依据当前会话查询，不由客户端指定学生。缺少相邻后端时注明未核实的内容。
+在后端仓库根目录运行 `node scripts/api-show.mjs GET /learning-reports/family` 即可只读查阅接口。该请求依据当前会话查询，不由客户端指定学生。缺少相邻后端时注明未核实的内容。
 
 ## 自动同步与检查
+
+嵌套检出时自动定位 `../../XINXIWANG-develop/xxw-backend`，单层检出时从上一级寻找后端，也兼容目录名 `backend`。同步日志中的 contract 应指向当前 openapi.json。使用 `--offline` 时仅检查本地快照。
 
 H5 和微信小程序开发命令启动前执行 npm run docs:sync，更新调用索引与接口路径快照。构建前和 CI 执行 npm run docs:check，发现差异时失败。自动同步只改生成文件，业务规则由开发者或 AI 对照源码更新。
 

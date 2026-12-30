@@ -1,5 +1,5 @@
 {
-    "name" : "",
+    "name" : "新希望家校",
     "appid" : "",
     "description" : "",
     "versionName" : "1.0.0",
@@ -52,7 +52,7 @@
     "mp-weixin" : {
         "appid" : "",
         "setting" : {
-            "urlCheck" : false
+            "urlCheck" : true
         },
         "usingComponents" : true
     },

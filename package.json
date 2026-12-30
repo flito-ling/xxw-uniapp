@@ -2,6 +2,8 @@
   "name": "uni-preset-vue",
   "version": "0.0.0",
   "scripts": {
+    "check:parent-release": "node scripts/check-parent-release.mjs",
+    "check:weixin": "node scripts/check-weixin.mjs",
     "docs:sync": "node scripts/check-docs.mjs --write",
     "docs:check": "node scripts/check-docs.mjs",
     "predev:parent:h5": "npm run docs:sync",
@@ -88,6 +90,7 @@
     "@dcloudio/uni-mp-weixin": "3.0.0-5020620260917001",
     "@dcloudio/uni-mp-xhs": "3.0.0-5020620260917001",
     "@dcloudio/uni-quickapp-webview": "3.0.0-5020620260917001",
+    "katex": "^0.16.25",
     "vue": "^3.4.21",
     "vue-i18n": "^9.1.9"
   },

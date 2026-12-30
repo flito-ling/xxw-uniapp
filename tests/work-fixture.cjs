@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 
-module.exports = async ({ page, origin, check, width }, role) => {
+module.exports = async ({ page, origin, check, width }, role, scenario) => {
   const state = { role, denied: '', saved: false, submitted: false, writes: 0, failures: [], offline: false }
   const today = await page.evaluate(() => {
     const d = new Date()
@@ -15,10 +15,21 @@ module.exports = async ({ page, origin, check, width }, role) => {
   const exam = { status: 'ONGOING', duration: 45, start_time: today + ' 10:30:00' }
   const questions = { 5: { body: { root: { blocks: [{ type: 'paragraph', inlines: [{ type: 'text',text: '题干示例' }] }] } } } }
   const routes = {
+    'GET /user/getStaffList': () => [{ account: 'staff', real_name: '示例教师' }],
+    'GET /exam/getExamList/staff/demo': () => state.draft ? [
+      { ...exam, id: 7, name: '课堂写生', status: 'DRAFT', created_by: 'demo', exam_type: 'CLASSROOM_PRACTICE', purpose: 'TEACHING' }
+    ] : [],
     'GET /class/getClassList': () => [{ id: 1, class_name: '星河班' }],
     'GET /class/getTeacherList/1': () => [{ account: teacher }],
-    'GET /class/getStudentList/1': () => ({ students: [{ account: 'demo', real_name: '示例学员' }],
-      status: [state.suspended ? 'ABSENT' : 'ENROLLED'] }),
+    'GET /class/getStudentList/1': () => {
+      const students=[{ account:'demo', real_name:'示例学员' }]
+      const status=[state.suspended ? 'ABSENT' : 'ENROLLED']
+      if(state.replacement){
+        students.push({account:'new',real_name:'新学员'})
+        status.push('ENROLLED')
+      }
+      return {students,status}
+    },
     'POST /user/getStudent': body => [{ account: body.account, from_school: '示例学校', grade_id: 4 }],
     'GET /questions/getGradeList': () => ({ 4: '四年级' }),
     'POST /course/selectArrangedCourse': body => {
@@ -28,6 +39,7 @@ module.exports = async ({ page, origin, check, width }, role) => {
     },
     'GET /course/workbench/timetable': (_,url) => {
       assert.ok(url.searchParams.get('start') && url.searchParams.get('end'))
+      if (state.noLessons) return { schools:[], members:[], lessons:[] }
       return { schools: [{ id: 3, name: '东校区' }], members: [{ account: 'demo', real_name: '示例学员', class_id: 1 }],
         lessons: [{ id: 9, day: today, class_id: 1, course_name: '创意绘画', class_name: '星河班', grade_name: '四年级',
           ordinal: 2, school_id: 3, room_name: '音乐厅', start_time: '09:30:00', end_time: '10:20:00' }] }
@@ -54,8 +66,21 @@ module.exports = async ({ page, origin, check, width }, role) => {
       state.writes++; state.saved = false
     },
     'POST /attendance/getAttendanceInfo': body => {
+      if (['ROOT','ADMINISTRATOR'].includes(role) && !body.class_id) {
+        assert.equal(body.attendance_date,today)
+        return state.submitted ? [record] : []
+      }
       assert.equal(String(body.class_id),'1')
       return state.submitted ? [record] : []
+    },
+    'GET /attendance/getAbsentRecord/demo': () => [{id:12,student:'demo',attendance_id:9,status:'LEAVE',remark:'事假',makeup_attendance_id:10}],
+    'POST /analysis/teacher/students': body => {
+      assert.deepEqual(body,{student:'demo',exam_limit:3})
+      return {summary:{exam_count:2,absent_count:0,score_rate:0.875}}
+    },
+    'POST /analysis/teacher/classes': body => {
+      assert.deepEqual(body,{class_ids:[1],exam_limit:3})
+      return {summary:{exam_count:0}}
     },
     'POST /attendance/checkIsAttendanceAvailable': body => {
       assert.equal(body.class_course_id,9)
@@ -70,6 +95,7 @@ module.exports = async ({ page, origin, check, width }, role) => {
     },
     'GET /attendance/getAttendanceRecordInfo/13': () => [{ student: 'demo', status: 'PRESENT',remark: '已到' }]
   }
+  if (scenario) Object.assign(routes, scenario(state, today))
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url())
     if (url.origin === origin) return route.fallback()
@@ -84,7 +110,7 @@ module.exports = async ({ page, origin, check, width }, role) => {
       assert.equal(req.headers().authorization,'Bearer fixture')
       if (key === 'GET /user/me') return route.fulfill({ headers, json: { code: 200,permissions: ['ROLE_' + state.role] } })
       if (state.expired) return route.fulfill({ headers, json: { code: 401 } })
-      if (state.offline) return route.abort()
+      if (state.offline || (state.attendanceOffline && key === 'POST /attendance/getAttendanceInfo')) return route.abort()
       assert.ok(routes[key],key)
       if (state.rejectAttendance && key === 'POST /attendance/startAttendance') {
         state.rejectAttendance = false
@@ -123,7 +149,13 @@ module.exports = async ({ page, origin, check, width }, role) => {
   await page.locator('input').first().fill('demo')
   await page.locator('input').last().fill('test-only')
   await page.locator('uni-button.action').tap()
-  const labels = { STUDENT: '学生', TEACHER: '教师', ADMINISTRATOR: '教导', ROOT: '管理员' }
+  const labels = { STUDENT: '学生', TEACHER: '教师', ADMINISTRATOR: '教务', ROOT: '管理员' }
+  await see('进入' + labels[role] + '工作台')
+  if (['ROOT','ADMINISTRATOR'].includes(role)) {
+    assert.equal(await page.locator('.role').count(),0)
+    assert.equal(await page.getByText(/家长入口|孩子的学习报告/).count(),0)
+    await shot(role.toLowerCase()+'-account')
+  }
   await tap('进入' + labels[role] + '工作台')
   await see('常用功能')
   return { state, see, tap, shot, back, menu, search, text, today, finish() { assert.deepEqual(state.failures,[]) } }

@@ -1,10 +1,27 @@
-# 家长端微信小程序 · 后端 API 对接提案 V1
+# 家长端微信小程序 · 接口与试用验收
 
-面向后端、教务与联调测试。对应 [V2 交互原型](parent-prototype.html) 与 `src/pages/parent/`。独立预览保留示例数据。**第 2 节起为评审提案。** 实际报告查询以本节为准，路径不含环境网关前缀。
+普通构建使用 src/pages/family/home.vue 和 src/api/parentPortal.js，具体路径见[调用索引](api-usage.md)。独立预览 src/pages/parent/ 和[原型](parent-prototype.html)只含示例。下文“已有接口与缺口”及后续提案保留为设计记录，现行实现以本节为准。
+
+### 微信家长入口（默认关闭）
+
+家长页只有在绑定列表成功返回且为空时才引导首次绑定。已有绑定时，首页数据读取成功后才展示四个栏目。在“我的”中可绑定其他孩子、联系学校及解除当前绑定。加载失败提供重新加载，保留刷新和退出。切换孩子后选项与当前绑定保持一致，反馈和未读数随之更新。详见[师生家长界面巡检](师生家长界面巡检.md)。
+
+仅在普通微信包未登录时的登录页展示家长微信登录入口。已登录的学校账号页不展示该入口。管理员和教务也不加载旧的家长报告组件。校方办理邀请仍从班级学生资料进入。
+
+1. 先在获准的测试环境执行后端 sql/optional/parent-portal.sql，配置 parent.portal.enabled、appid、secret。使用普通小程序构建，设置 VITE_PARENT_PORTAL=true。独立预览包不可用于试用。H5 只提供校方操作。
+2. 管理员或教导从班级学生资料签发邀请码，15 分钟一次有效。微信登录用临时凭证换取 8 小时家长会话，只在页面内存使用。核对脱敏姓名后确认。每位监护人需独立领取。切换孩子先清空旧资料，后台恢复重新读取绑定。解绑后旧链接失效。
+3. 教师在作业与考试中选择本人创建的正式教学考试和已批改答卷，确认成绩可见、当前任教关系及学生归属。一次发布一份反馈，可附一个 1 MiB 以内 PDF、PNG 或 JPEG。写入超时先回读，撤回后不能重发。已自行保存的文件无法远程收回。
+4. 首页和消息共用反馈列表。进入详情标记已读，确认与希望沟通只能选一次，教师按当前绑定查看。订阅下一次提醒需配置后端 parent.portal.template 及 parent.portal.field，用户拒绝不影响站内消息。提醒只携带绑定和反馈标识，重新登录核权。电话和工作微信只取班级授权联系人。
+5. 学习页展示随反馈发布的成绩、满分、最近 30 条作业、最多 30 份已发布报告及附件。报告由 learning.reports.enabled 控制。首页按在读班级展示未来七天排课、最近 60 条登记考勤，课时取学校导入的 parent_ledger。未同步单独提示，零余额照常显示。联系学校依赖 parent_contact。
+
+### 试用前检查
+
+- 运行 npm run check:parent-release 检查普通微信产物。核对学校微信 AppID、HTTPS 请求域名及控制台配置。附件通过同一接口以 Base64 返回，无独立文件域名。微信密钥仅注入后端。
+- 用一个班验证双方登录、拒订与实际投递、双监护人回执、撤回、解绑、跨孩子、流水对账。在 iOS 和 Android 测试弱网、大字体、文件保存、会话过期和后台恢复。自动化测试仅用模拟微信和独立 H2 数据。
 
 ### 学习报告查询（默认关闭）
 
-普通构建仅在 `VITE_LEARNING_REPORTS=true` 时加载账号页的 FamilyReports。登录并核对当前身份后，当前选中身份非学生时通过 `src/api/familyReports.js` 发起带 Bearer 的 GET `/learning-reports/family`，无参数，不接受客户端指定孩子。服务开关 learning.reports.enabled 独立，服务端要求已认证且无学生角色。页面选中身份不改变请求权限，详见[工作台说明](业务流程.md)。后端 `LearningReportsController#family` 按当前登录账号关联 report_guardian，只读已发布快照。无绑定或无发布返回空列表，不显示入口。登录仍要求存在未删除的人员档案，仅配置账号角色和绑定无法登录。学校需另行核验绑定，当前无自助绑定流程。
+普通构建仅在 `VITE_LEARNING_REPORTS=true` 时加载账号页的 FamilyReports。登录并核对当前身份后，仅当前选中身份为教师或访客时通过 `src/api/familyReports.js` 发起带 Bearer 的 GET `/learning-reports/family`，无参数，不接受客户端指定孩子。服务开关 learning.reports.enabled 独立，服务端要求已认证且无学生角色。页面选中身份不改变请求权限，详见[工作台说明](业务流程.md)。后端 `LearningReportsController#family` 按当前登录账号关联 report_guardian，只读已发布快照。无绑定或无发布返回空列表，不显示入口。登录仍要求存在未删除的人员档案，仅配置账号角色和绑定无法登录。学校需另行核验绑定，当前无自助绑定流程。
 
 成功为 Result 的 data 数组，含字符串 id、published 及 report。按发布时间倒序列出绑定孩子，详情展示 child、teacher、classroom、subject、period、label、kind（EXAM、STAGE、YEAR）、facts 字符串列表和 fields 的 title、body。仅本页内存展示，H5 下载文本、微信端调用文件分享。401 按原会话流程退出，403 隐藏入口，切换账号或组件卸载后丢弃旧请求，网络异常提示刷新。无写入和自动重试。验证见 tests/familyReports.test.mjs、后端 LearningReportsTest。预览包与真实查询分离。
 

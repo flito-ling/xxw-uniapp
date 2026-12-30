@@ -24,6 +24,9 @@
         <button class="action" :disabled="busy" :loading="busy" @click="submit">
           {{ busy ? '正在登录' : '登录' }}
         </button>
+        <!-- #ifdef MP-WEIXIN -->
+        <navigator v-if="portalEnabled" class="family" url="/pages/family/home">家长入口 · 微信登录</navigator>
+        <!-- #endif -->
       </view>
     </view>
   </view>
@@ -32,6 +35,7 @@
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { signIn, validateLogin } from '../../api/user.js'
+import { portalEnabled } from '../../api/parentPortal.js'
 import { session } from '../../utils/session.js'
 
 const username = ref('')
@@ -43,6 +47,8 @@ const message = ref('')
 
 onLoad(query => {
   if (query?.expired) message.value = '登录已失效，请重新登录'
+  else if (query?.passwordState==='changed') message.value = '密码已修改，请使用新密码登录'
+  else if (query?.passwordState==='unknown') message.value = '改密结果未确认，请先用新密码登录，如未生效再用原密码'
 })
 onShow(() => {
   if (session()) enter()
@@ -75,6 +81,7 @@ async function submit() {
 }
 </script>
 <style scoped>
+.family { text-align:center; color:#09645d; margin-top:20rpx; line-height:46px; background:#e5f6f1; border-radius:24rpx; font-size:30rpx; font-weight:600; }
 .brand { display: flex; align-items: center; justify-content: center; margin-bottom: 60rpx;
   font-size: 39rpx; font-weight: 700; letter-spacing: 2rpx; }
 .crest { width: 104rpx; height: 98rpx; margin-right: 20rpx; }

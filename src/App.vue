@@ -46,6 +46,9 @@ button.action[disabled] { background: #d6e3f7; color: #405b81; }
 .work .tag { background: #e6f5f3; color: #10645d; padding: 6rpx 16rpx; border-radius: 12rpx; font-size: 26rpx; }
 .work .search { padding: 0 24rpx; background: white; border-radius: 22rpx; margin: 20rpx 0; min-height: 46px; }
 .work .link, .work .pick { color: #175ac5; background: transparent; margin: 0; font-size: 28rpx; padding: 0 10rpx; line-height: 44px; min-width: 44px; }
+.work .filter-bar { gap: 16rpx; margin-bottom: 22rpx; }
+.work .filter-bar .search { min-width: 0; flex: 1; margin: 0; }
+.work .filter-bar .link { flex: none; padding: 0 20rpx; border-radius: 20rpx; background: #e3edff; }
 .work .link[disabled] { color: #687a94; }
 .work .pick { font-weight: 600; }
 .work .detail { white-space: pre-wrap; padding: 24rpx; background: #e8f0fc; margin: 18rpx 0; border-radius: 18rpx; }

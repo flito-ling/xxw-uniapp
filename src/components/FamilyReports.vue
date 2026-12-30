@@ -3,25 +3,25 @@
     <button v-if="!open" class="launch" @click="open=true">孩子的学习报告</button>
     <view v-else class="sheet">
       <view class="bar">
-        <button @click="current ? current=null : open=false">{{current?'返回列表':'关闭'}}</button>
-        <text>学习报告</text>
+        <button class="close" @click="current ? current=null : open=false">{{current?'返回列表':'关闭'}}</button>
+        <text class="report-text">学习报告</text>
       </view>
       <scroll-view scroll-y class="scroll">
         <view v-if="current" class="paper">
-          <text class="title">{{current.child}} · {{current.label}}</text>
-          <text>{{names[current.kind]}} · {{current.subject}} · {{current.teacher}}</text>
-          <text>{{current.classroom}} · {{current.period}}</text>
-          <text v-for="(fact,i) in current.facts" :key="i">{{fact}}</text>
+          <text class="title report-text">{{current.child}} · {{current.label}}</text>
+          <text class="report-text">{{names[current.kind]}} · {{current.subject}} · {{current.teacher}}</text>
+          <text class="report-text">{{current.classroom}} · {{current.period}}</text>
+          <text class="report-text" v-for="(fact,i) in current.facts" :key="i">{{fact}}</text>
           <view v-for="(f,i) in current.fields" :key="i">
-            <text class="title">{{f.title}}</text><text selectable>{{f.body}}</text>
+            <text class="title report-text">{{f.title}}</text><text class="report-text" selectable>{{f.body}}</text>
           </view>
-          <button @click="download">保存报告</button>
+          <button class="download" @click="download">保存报告</button>
         </view>
         <template v-else>
           <button v-for="x in rows" :key="x.id" class="entry" @click="current=x.report">
-            <text class="title">{{x.report.child}} · {{names[x.report.kind]}}</text>
-            <text>{{x.report.subject}} · {{x.report.label}}</text>
-            <text>{{x.report.period}} · {{x.report.teacher}}</text>
+            <text class="title report-text">{{x.report.child}} · {{names[x.report.kind]}}</text>
+            <text class="report-text">{{x.report.subject}} · {{x.report.label}}</text>
+            <text class="report-text">{{x.report.period}} · {{x.report.teacher}}</text>
           </button>
         </template>
       </scroll-view>
@@ -77,10 +77,10 @@ function download(){
 .launch,.entry{margin:14px auto;background:#edf4ff;color:#214c94;font-size:16px}
 .sheet{position:fixed;inset:0;z-index:1200;background:#f2f6fa;color:#183552;text-align:left;line-height:1.7}
 .bar{display:flex;align-items:center;gap:20px;padding:10px}
-.bar button{font-size:15px;margin:0}
+.close{font-size:15px;margin:0}
 .scroll{height:calc(100vh - 85px)}
 .paper,.entry{display:block;margin:12px;padding:16px;background:white;border-radius:14px;line-height:1.7;text-align:left;overflow-wrap:anywhere}
-text{display:block;white-space:pre-wrap;font-size:15px}
+.report-text{display:block;white-space:pre-wrap;font-size:15px}
 .title{font-size:18px;font-weight:bold;margin:14px 0 8px}
-.paper button{margin-top:24px;color:white;background:#215ace}
+.download{margin-top:24px;color:white;background:#215ace}
 </style>

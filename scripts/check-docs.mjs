@@ -6,18 +6,32 @@ import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const write = process.argv.includes('--write')
 const local = process.argv.includes('--offline')
-const specFile = process.env.XXW_OPENAPI || '../XINXIWANG-develop/backend/docs/openapi.json'
-const live = !local && (process.env.XXW_OPENAPI || fs.existsSync(specFile))
+const workspace = path.basename(path.resolve('..')) === 'xxw-uniapp' ? '../..' : '..'
+function findContract() {
+  if (local) return
+  if (process.env.XXW_OPENAPI) return process.env.XXW_OPENAPI
+  const candidates = ['xxw-backend', 'backend']
+    .map(name => path.join(workspace, 'XINXIWANG-develop', name))
+    .filter(dir => fs.existsSync(path.join(dir, 'scripts/openapi.mjs')) || fs.existsSync(path.join(dir, 'docs/openapi.json')))
+  if (candidates.length > 1) throw Error('发现多个后端，请用 XXW_OPENAPI 指定契约文件')
+  if (candidates.length) return path.join(candidates[0], 'docs/openapi.json')
+  console.warn('未找到相邻后端，仅检查本地路由快照')
+}
+const specFile = findContract()
+const live = Boolean(specFile)
 const snapshot = 'scripts/docs-routes.txt'
 const read = file => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
 const normalize = url => url
-  // ExamService#getExamList accepts the student literal used by the mobile client.
-  .replace(/^\/exam\/getExamList\/student\//, '/exam/getExamList/{role}/')
+  // ExamService#getExamList dispatches by the staff/student path segment.
+  .replace(/^\/exam\/getExamList\/(?:student|staff)\//, '/exam/getExamList/{role}/')
   .replace(/\{[^}]+\}|(?<=\/)\d+(?=\/|$)/g, '{}')
 const saved = fs.existsSync(snapshot) ? new Map(read(snapshot).trim().split('\n').map(row => row.split('\t'))) : new Map()
-const index = path.join(path.dirname(specFile), 'business-index.md')
-const codes = live && fs.existsSync(index) ? new Map() : saved
-if (codes !== saved) {
+const index = live && path.join(path.dirname(specFile), 'business-index.md')
+const codes = live ? new Map() : saved
+if (live) {
+  if (!fs.existsSync(specFile) || !fs.existsSync(index)) {
+    throw Error('后端契约不完整，请先生成 openapi.json 和 business-index.md 或检查 XXW_OPENAPI 路径 ' + specFile)
+  }
   for (const line of read(index).split('\n')) {
     const match = line.match(/^\| ((?:GET|POST|PUT|PATCH|DELETE) \/\S+) \| .*? \| (\S+)/)
     if (match) codes.set(normalize(match[1]), match[2] === '未单列' ? '—' : match[2])

@@ -1,9 +1,22 @@
 const assert = require('node:assert/strict')
 module.exports = async args => {
   const { page } = args
-  const { state, see, tap, shot, back, menu, search, finish } = await require('./work-fixture.cjs')(args,'TEACHER')
+  const { state, see, tap, shot, back, menu, search, text, finish } = await require('./work-fixture.cjs')(args,'TEACHER')
   await see('待考勤')
   await shot('teacher')
+  await see('待考勤 1 节')
+  assert.equal(await text('教务课表').count(),0)
+  assert.equal(await text('教职工档案').count(),0)
+  await menu('作业与考试')
+  await see('暂无作业或考试')
+  state.attendanceOffline = true
+  await back()
+  await see('重新加载')
+  await see('创意绘画')
+  assert.equal(await text('待考勤 1 节').count(),0)
+  state.attendanceOffline = false
+  await tap('重新加载')
+  await see('待考勤 1 节')
   await menu('我的课表')
   await see('创意绘画')
   await search('东楼')
@@ -38,13 +51,22 @@ module.exports = async args => {
   await hide(true)
   await page.locator('.remark input').waitFor({ state: 'hidden' })
   state.suspended = true
+  state.replacement = true
   await hide(false)
   await see('学生名单已变更，请重新点名')
   await see('休学')
+  await see('新学员')
+  assert.equal(await page.locator('.remark input').count(),1)
+  assert.equal(await page.locator('.remark input').inputValue(),'','不能把旧备注交给新学生')
+  await tap('‹ 返回课节')
+  state.replacement = false
+  await tap('开始点名')
+  await see('班级暂无在读学生')
   assert.equal(await page.locator('.remark input').count(),0)
+  assert.equal(await text('提交考勤（1 人）').count(),0)
   assert.equal(state.writes,0)
   state.suspended = false
-  await tap('‹ 返回课节')
+  await tap('重新加载')
   await tap('开始点名')
   await page.locator('.mark').first().tap()
   await page.locator('.remark input').fill('已到')

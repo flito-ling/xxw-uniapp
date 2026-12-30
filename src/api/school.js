@@ -1,7 +1,7 @@
 import { list } from '../utils/work.js'
 import { occursOnDate } from '../utils/calendar.js'
 
-const getClassList = ctx => ctx.call('class:read','/class/getClassList').then(list)
+export const getClassList = ctx => ctx.call('class:read','/class/getClassList').then(list)
 // Web src/api/class.js normalizeClassStudentInfo，按同一顺序配对，不保留无关个人资料。
 export async function students(ctx, id) {
   const data = await ctx.call('class:read','/class/getStudentList/' + id)
@@ -33,7 +33,7 @@ export async function studentDetail(ctx, account) {
     const grades = await ctx.call('question:read','/questions/getGradeList')
     grade = grades[match.grade_id]
   }
-  return { phone: match.phone, school: match.from_school, grade }
+  return { id:match.id, phone: match.phone, school: match.from_school, grade }
 }
 
 // 对照 Web src/utils/timetable.js matrix，按班级账号去重。
@@ -54,7 +54,7 @@ export function timetableRows(data) {
 
 export async function lessons(ctx, days, teacherOnly = false, historical = false) {
   const start = days[0], end = days[days.length - 1]
-  if (ctx.key === 'timetable') {
+  if (ctx.key === 'timetable' || (ctx.key === 'home' && ctx.manager)) {
     const data = await ctx.call('schedule:read','/course/workbench/timetable?start=' + start + '&end=' + end)
     return timetableRows(data)
   }

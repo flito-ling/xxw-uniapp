@@ -86,6 +86,29 @@ test('角色、操作限制、账号切换均在业务请求前拦截', async ()
   assert.equal(calls,3)
 })
 
+test('选图返回只恢复相同账号和权限的页面，撤销学生资料权限后重新加载',async()=>{
+  process.env.VITE_API_BASE_URL='/api'
+  let stored,denied='',account='teacher'
+  globalThis.uni={
+    setStorageSync(k,v){stored=v},
+    getStorageSync(){return stored},
+    request({success}){
+      success({statusCode:200,header:{'X-Denied-Operations':denied},
+        data:JSON.stringify({code:200,permissions:['ROLE_TEACHER'],data:{account}})})
+    }
+  }
+  saveSession('teacher','fixture')
+  const ctx=await workspace(session(),'ROLE_TEACHER','classes')
+  assert.equal(await ctx.revalidate(),true)
+  denied='user:read'
+  assert.equal(await ctx.revalidate(),false)
+  assert.equal(ctx.can('user:read'),false)
+  account='another'
+  assert.equal(await ctx.revalidate(),false)
+  saveSession('other','changed')
+  assert.equal(await ctx.revalidate(),false)
+})
+
 test('权限撤销后，旧响应不能恢复页面或允许后续请求', async () => {
   process.env.VITE_API_BASE_URL = '/api'
   let stored

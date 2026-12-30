@@ -33,11 +33,20 @@ async function run() {
         await new Promise(resolve => setTimeout(resolve, 120))
         return route.fulfill({ headers, json: { code: 200, message: token, data: null } })
       }
+      if(url.pathname==='/user/changePassword'){
+        assert.equal(req.headers().authorization,'Bearer '+token)
+        assert.equal(req.method(),'POST')
+        const body=req.postDataJSON()
+        assert.deepEqual(Object.keys(body).sort(),['new_password','old_password'])
+        assert.equal(body.new_password,' new fixture ')
+        if(mode==='uncertain')return route.abort()
+        return route.fulfill({headers,json:{code:body.old_password==='test-only'?200:400}})
+      }
       if (url.pathname !== '/user/me') return route.abort()
       assert.equal(req.headers().authorization, 'Bearer ' + token)
       if (mode === 'offline') return route.abort()
       if (mode === 'expired') return route.fulfill({ headers, status: 401, json: { code: 401 } })
-      return route.fulfill({ headers, json: { code: 200, data: null,
+      return route.fulfill({ headers, json: { code: 200, data: { real_name: token === 'fixture' ? '李华' : '陈晨' },
         permissions: mode === 'denied' ? [] : ['ROLE_STUDENT','ROLE_TEACHER'] } })
     })
     const visible = text => page.getByText(text, { exact: true }).first().waitFor()
@@ -55,7 +64,8 @@ async function run() {
       await page.locator('input').first().fill('demo')
       await page.locator('input').last().fill('test-only')
       await submit.dblclick()
-      await visible('demo')
+      await visible('李华')
+      assert.equal(await page.getByText('demo', { exact: true }).count(), 0)
       await fits()
     }
     await login()
@@ -77,6 +87,37 @@ async function run() {
     mode = 'ok'
     await page.setViewportSize({ width: 320, height: 568 })
     await fits()
+    const enterPassword=async(old,confirm=' new fixture ')=>{
+      const fields=page.locator('input[type=password]:visible')
+      await fields.nth(2).waitFor()
+      assert.equal(await fields.count(),3)
+      for(const [i,value] of [old,' new fixture ',confirm].entries()){
+        await fields.nth(i).clear()
+        await fields.nth(i).pressSequentially(value)
+      }
+      assert.equal(await fields.last().inputValue()===confirm,true)
+      assert.ok(await fields.nth(1).inputValue()===' new fixture ')
+      await fields.last().blur()
+      await page.locator('uni-button.save').tap()
+    }
+    await login()
+    await page.getByText('修改本人密码').click()
+    await enterPassword('test-only','typo')
+    await visible('两次输入的新密码不一致')
+    assert.equal(calls.includes('/user/changePassword'),false)
+    await enterPassword('wrong')
+    await visible('原密码不正确或新密码不符合要求，请重新输入')
+    assert.ok(await page.locator('input[type=password]:visible').evaluateAll(fields=>fields.length===3 && fields.every(f=>!f.value)))
+    await enterPassword('test-only')
+    await visible('密码已修改，请使用新密码登录')
+    await fits()
+    await login()
+    await page.getByText('修改本人密码').click()
+    mode='uncertain'
+    await enterPassword('test-only')
+    await visible('改密结果未确认，请先用新密码登录，如未生效再用原密码')
+    assert.equal(calls.filter(p=>p==='/user/changePassword').length,3)
+    mode='ok'
     await login()
     await page.getByText('退出登录', { exact: true }).click()
     await visible('退出')
@@ -90,12 +131,12 @@ async function run() {
     await other.locator('input').first().fill('another')
     await other.locator('input').last().fill('test-only')
     await other.locator('uni-button.action').click()
-    await other.getByText('another', { exact: true }).waitFor()
+    await other.getByText('陈晨', { exact: true }).waitFor()
     await other.close()
     await page.getByText('退出', { exact: true }).click()
-    await visible('another')
+    await visible('陈晨')
     await page.locator('.uni-modal__title').waitFor({ state: 'hidden' })
-    await page.locator('uni-button.action').getByText('退出登录', { exact: true }).click()
+    await page.locator('uni-button.logout').click()
     await page.getByText('退出', { exact: true }).click()
     await visible('账号登录')
     await page.reload()

@@ -19,10 +19,13 @@ export async function exams(ctx) {
 export const mistakes = ctx => ctx.call('mistakes:read',
   '/incorrectQuestion/getIncorrectQuestionByStudent/' + encodeURIComponent(ctx.account)).then(list)
 
+export const mistakeNote = (ctx,question_id) => ctx.call('mistakes:note',
+  '/incorrectQuestion/note', {question_id}, 'GET')
+
 // 考试列表仅在展开详情时读取该场的答题卡配置。
 export async function examDetail(ctx,row) {
   const lines = ['发起人　' + (row.created_by || '—')]
-  if (ctx.key === 'exams' && ctx.can('sheet:read')) {
+  if (['exams','homework'].includes(ctx.key) && (!row.answer_modes || row.answer_modes.split(',').includes('CARD')) && ctx.can('sheet:read')) {
     const info = await ctx.call('sheet:read','/answer-sheets/exams/' + row.id + '/config')
     if (typeof info?.enabled !== 'boolean') throw new Error('答题卡配置异常')
     lines.push(info.enabled ? '已启用答题卡回收' : '未启用答题卡回收')
@@ -42,9 +45,13 @@ export async function book(ctx) {
   for (let i = 0; i < rows.length; i += 100) {
     const batch = rows.slice(i,i+100).map(row => row.question_id)
     const data = await ctx.call('question:read','/questions/findQuestionById',batch)
-    for (const q of list(data)) summary.set(q.id, q.title)
+    for (const q of list(data)) summary.set(q.id, q)
   }
-  return rows.map(row => ({ ...row, title: summary.get(row.question_id), saved: ids.has(row.question_id) }))
+  return rows.map(row => {
+    const question = summary.get(row.question_id)
+    return { ...row, title:question?.title, subject_id:question?.subject_id ?? row.subject_id,
+      pointIds:[question?.knowledge_point_id,...(question?.sub_knowledge_point_ids || [])].filter(Boolean), saved:ids.has(row.question_id) }
+  })
 }
 
 export function toggleCollection(ctx, row) {

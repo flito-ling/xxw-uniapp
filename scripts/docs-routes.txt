@@ -5,13 +5,17 @@ DELETE /collections/cancelCollecting	collection:delete
 DELETE /course/workbench/binding/{}/{}	schedule:bind
 DELETE /course/workbench/block/{}	schedule:block
 DELETE /exam/deleteExam/{}	exam:delete
+DELETE /family-school/feedback/{}	—
 DELETE /paper/assembly-drafts/{}	paper:create
 DELETE /paper/v2/{}	paper:delete
+DELETE /parent/v1/bindings/{}	—
+DELETE /question-import/formula-templates	question:create
 DELETE /question-import/tasks/{}/sources	question:create
 DELETE /questions/deleteKnowledgePoint/{}	question:metadataDelete
 DELETE /questions/deleteQuestionCategory/{}	question:metadataDelete
 DELETE /questions/deleteSolutionIdea/{}	question:metadataDelete
 DELETE /slides/deleteCourseware/{}	slides:delete
+GET /admin/performance	performance:read
 GET /admin/permissions	permission:read
 GET /admin/permissions/student-types	permission:read
 GET /analysis/getChapter/{}/{}	analysis:knowledge
@@ -49,6 +53,7 @@ GET /course/workbench/catalog	schedule:catalog
 GET /course/workbench/personal-timetable	schedule:read
 GET /course/workbench/plan/{}	schedule:plan
 GET /course/workbench/timetable	schedule:read
+GET /enrollment/requests	enrollment:approve
 GET /enrollment/reviews	enrollment:read
 GET /enrollment/students	enrollment:read
 GET /enrollment/students/{}/history	enrollment:read
@@ -69,6 +74,7 @@ GET /exam/v2/sheet-release-settings	sheet:retention
 GET /exam/v2/sheet-reminders	exam:answers
 GET /exam/v2/{}/academic-photos	exam:upload
 GET /exam/v2/{}/admission-papers	exam:grade
+GET /exam/v2/{}/grading-changes	exam:grade
 GET /exam/v2/{}/grading-plan	exam:grade
 GET /exam/v2/{}/photo-roster	exam:collect
 GET /exam/v2/{}/regrade/preview	exam:regrade
@@ -78,7 +84,9 @@ GET /exam/v2/{}/sheet-periods	sheet:periods
 GET /exam/v2/{}/sheet-reviews	exam:grade
 GET /exam/v2/{}/sheet-schedule	exam:grade
 GET /exam/{}/unsubmitted-students	exam:read
+GET /family-school/feedback/{}	—
 GET /incorrectQuestion/getIncorrectQuestionByStudent/{}	mistakes:read
+GET /incorrectQuestion/note	mistakes:note
 GET /integration/v1/students/{}/attendance-records	integration:attendance
 GET /learning-reports/class/{}	—
 GET /learning-reports/family	—
@@ -87,10 +95,15 @@ GET /paper/assembly-drafts	paper:create
 GET /paper/assembly-drafts/{}	paper:create
 GET /paper/v2	paper:read
 GET /paper/v2/{}	paper:read
+GET /parent/v1/students	—
+GET /parent/v1/students/{}/feedbacks/{}	—
+GET /parent/v1/students/{}/feedbacks/{}/file	—
+GET /parent/v1/students/{}/home	—
 GET /question-assets/{}/content	question:read
 GET /question-import/ai-completions/{}	question:ai
 GET /question-import/ai-completions/{}/debug-response	question:ai
 GET /question-import/config	question:create
+GET /question-import/formula-templates	question:create
 GET /question-import/items/{}	question:create
 GET /question-import/items/{}/duplicates	question:create
 GET /question-import/metadata-candidates	question:create
@@ -160,6 +173,7 @@ POST /answer-sheets/scans/{}/resolve-imports	—
 POST /answer-sheets/templates/{}/freeze	sheet:template
 POST /attendance/checkIsAttendanceAvailable	attendance:start
 POST /attendance/crossClassMakeup	attendance:makeup
+POST /attendance/finance	attendance:finance
 POST /attendance/getAttendanceInfo	attendance:read
 POST /attendance/getAttendanceNotification	attendance:notice
 POST /attendance/makeup	attendance:makeup
@@ -192,6 +206,9 @@ POST /course/workbench/plan/{}/publish	schedule:publish
 POST /course/workbench/plan/{}/tasks	schedule:plan
 POST /course/workbench/room	schedule:resources
 POST /enrollment/placements	enrollment:place
+POST /enrollment/prospects	enrollment:prospect
+POST /enrollment/requests	enrollment:request
+POST /enrollment/requests/{}/decision	enrollment:approve
 POST /enrollment/reviews/{}/acknowledge	enrollment:read
 POST /enrollment/students/{}/actions	enrollment:manage
 POST /enrollment/students/{}/readmit	enrollment:restore
@@ -212,6 +229,9 @@ POST /exam/v2/{}/collection	exam:collect
 POST /exam/v2/{}/photo-history	exam:collect
 POST /exam/v2/{}/regrade	exam:regrade
 POST /exam/v2/{}/sheet-batch	exam:grade
+POST /family-school/invite	—
+POST /family-school/publish	—
+POST /incorrectQuestion/check	mistakes:review
 POST /incorrectQuestion/review	mistakes:review
 POST /learning-reports/draft	—
 POST /learning-reports/generate	—
@@ -225,6 +245,9 @@ POST /paper/v2/{}/collect	paper:collect
 POST /paper/v2/{}/copy	paper:create
 POST /paper/v2/{}/exports	paper:export
 POST /paper/v2/{}/recommend	paper:recommend
+POST /parent/v1/bindings	—
+POST /parent/v1/logout	—
+POST /parent/v1/session	—
 POST /question-assets	question:asset
 POST /question-import/ai-completions/{}/apply-answer-space	question:ai
 POST /question-import/ai-completions/{}/apply-suggestion	question:ai
@@ -259,6 +282,7 @@ POST /questions/updateKnowledgePointName	question:metadataUpdate
 POST /questions/uploadKnowledgePointByJson/{}/{}	question:metadataCreate
 POST /questions/uploadQuestionCategory	question:metadataCreate
 POST /questions/uploadSolutionIdea	question:metadataCreate
+POST /questions/v2/approved-revisions	question:search
 POST /questions/v2/reviews	question:review
 POST /questions/v2/search	question:search
 POST /questions/v2/{}/draft/submit	question:update
@@ -282,6 +306,7 @@ POST /user/allocateStudentAccount	user:create
 POST /user/assignInstructor	user:status
 POST /user/batchUpdateStudentInfo	user:update
 POST /user/bulk-import	user:create
+POST /user/changePassword	—
 POST /user/changeStudentStatus	user:status
 POST /user/deleteStaff	user:delete
 POST /user/deleteStudent	user:delete
@@ -309,8 +334,13 @@ PUT /exam/v2/sheet-release-settings	sheet:retention
 PUT /exam/v2/{}/grading-plan	exam:grade
 PUT /exam/v2/{}/sheet-periods	sheet:periods
 PUT /exam/v2/{}/sheet-schedule	exam:grade
+PUT /incorrectQuestion/archive	mistakes:archive
+PUT /incorrectQuestion/note	mistakes:note
 PUT /paper/assembly-drafts/{}	paper:create
 PUT /paper/v2/{}	paper:update
+PUT /parent/v1/students/{}/feedbacks/{}/receipt	—
+PUT /parent/v1/students/{}/subscription	—
+PUT /question-import/formula-templates	question:create
 PUT /question-import/items/{}	question:create
 PUT /question-import/items/{}/resolution	question:create
 PUT /question-import/tasks/{}/items/order	question:create

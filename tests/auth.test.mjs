@@ -1,6 +1,6 @@
 import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { signIn, getMe, pagePermissions } from '../src/api/user.js'
+import { signIn, getMe, pageIdentity, displayName, validateChange, changePassword } from '../src/api/user.js'
 import { apiBase, request } from '../src/utils/request.js'
 import { session, saveSession, logout, getPrimaryRole, getRoleProfile, roleMenu, pageRoles } from '../src/utils/session.js'
 import { normalizeIds, parseLossless } from '../src/utils/jsonContract.js'
@@ -27,6 +27,27 @@ function respond(body, statusCode = 200) {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+test('本人改密按 UTF-8 字节限制并校验确认密码', () => {
+  const limit = '密'.repeat(24)
+  assert.equal(validateChange('old', limit, limit), '')
+  assert.match(validateChange('old', limit+'a', limit+'a'), /72/)
+  assert.match(validateChange('old', ' ', ' '), /请输入/)
+  assert.match(validateChange('old', 'old', 'old'), /相同/)
+  assert.match(validateChange('old', 'new ', 'new'), /不一致/)
+})
+
+test('切换账号后拒绝旧页面改密，当前账号只提交原密码与新密码并保留空格', async () => {
+  saveSession('first', 'fixture')
+  const owner = session()
+  saveSession('second', 'other')
+  await assert.rejects(changePassword(owner, 'old', 'new', 'new'), /身份已变化/)
+  assert.equal(calls.length, 0)
+  const result = changePassword(session(), ' old ', ' new ', ' new ')
+  assert.deepEqual(calls[0].data, { old_password: ' old ', new_password: ' new ' })
+  respond({ code: 200 })
+  await result
+})
+
 test('开发代理与微信 HTTPS 网关不重复拼接前缀', () => {
   assert.equal(apiBase({ VITE_API_BASE_URL: '/api/' }), '/api')
   const mp = { UNI_PLATFORM: 'mp-weixin', VITE_API_BASE_URL: '/api' }
@@ -46,8 +67,8 @@ test('Web parseLossless 与 normalizeIds 约定，大整数往返及文本保留
 test('Web 角色顺序、菜单及未知角色', () => {
   const permissions = ['ROLE_VISITOR','ROLE_STUDENT','ROLE_TEACHER','ROLE_ADMINISTRATOR','ROLE_ROOT']
   assert.equal(getPrimaryRole(permissions), 'ROLE_ROOT')
-  assert.equal(getRoleProfile(['ROLE_TEACHER','ROLE_ADMINISTRATOR']).label, '教导')
-  assert.deepEqual(roleMenu(permissions).map(r => r.label), ['管理员','教导','教师','学生','访客'])
+  assert.equal(getRoleProfile(['ROLE_TEACHER','ROLE_ADMINISTRATOR']).label, '教务')
+  assert.deepEqual(roleMenu(permissions).map(r => r.label), ['管理员','教务','教师','学生','访客'])
   assert.equal(getRoleProfile(['slides:read','ROLE_UNKNOWN']), null)
   assert.deepEqual(pageRoles(['ROLE_STUDENT'], ['ROLE_TEACHER']), [])
   assert.deepEqual(pageRoles(permissions, ['ROLE_TEACHER']), [{ code: 'ROLE_TEACHER', label: '教师' }])
@@ -93,13 +114,17 @@ test('空白校验、连续点击仅一次登录、确认权限才保存、首�
   assert.equal(calls[1].url, '/api/user/me')
   assert.equal(calls[1].header.Authorization, 'Bearer fixture')
   assert.equal(calls[1].dataType, 'text')
-  respond({ code: 200, data: null, permissions: ['ROLE_STUDENT'] })
+  respond({ code: 200, data: { real_name: ' 李华 ' }, permissions: ['ROLE_STUDENT'] })
   await result
   assert.deepEqual(stored, { account: 'demo', token: 'fixture' })
-  assert.deepEqual(await pagePermissions(), ['ROLE_STUDENT'])
-  const refreshed = pagePermissions()
+  const initial = await pageIdentity()
+  assert.deepEqual(initial.permissions, ['ROLE_STUDENT'])
+  assert.equal(displayName(initial.data), '李华')
+  assert.equal(displayName({ account: '13800000000', real_name: ' ' }), '用户')
+  assert.equal(displayName({ real_name: '13800000000' }), '用户')
+  const refreshed = pageIdentity()
   respond({ code: 200, permissions: [] })
-  assert.deepEqual(await refreshed, [])
+  assert.deepEqual((await refreshed).permissions, [])
   logout()
   assert.equal(stored, undefined)
   assert.deepEqual(redirects, ['/pages/login/login'])

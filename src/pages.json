@@ -12,7 +12,13 @@
     // #ifndef PARENT_PREVIEW
     { "path": "pages/login/login", "style": { "navigationBarTitleText": "登录" } },
     { "path": "pages/index/index", "style": { "navigationBarTitleText": "我的账号" } },
-    { "path": "pages/work/work", "style": { "navigationBarTitleText": "工作台" } }
+    { "path": "pages/password/password", "style": { "navigationBarTitleText": "修改本人密码" } },
+    { "path": "pages/work/work", "style": { "navigationBarTitleText": "工作台" } },
+    { "path": "pages/mark/mark", "style": { "navigationBarTitleText": "收卷与批改" } },
+    { "path": "pages/attempt/attempt", "style": { "navigationBarTitleText": "我的答卷" } },
+    { "path": "pages/sheet/sheet", "style": { "navigationBarTitleText": "答题卡回收" } },
+    { "path": "pages/photo/photo", "style": { "navigationBarTitleText": "整卷拍照交卷" } },
+    { "path": "pages/family/home", "style": { "navigationBarTitleText": "新希望家校" } }
     // #endif
   ],
   "globalStyle": {
