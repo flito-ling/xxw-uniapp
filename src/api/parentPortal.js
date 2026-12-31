@@ -1,5 +1,7 @@
 import { request } from '../utils/request.js'
-export const portalEnabled=import.meta.env?.VITE_PARENT_PORTAL==='true'
+// 普通微信生产包单独启用，显式的跨平台配置仍可用于联调或关闭入口。
+const weixinPortal = process.env.UNI_PLATFORM === 'mp-weixin' ? import.meta.env?.VITE_MP_PARENT_PORTAL : undefined
+export const portalEnabled = (import.meta.env?.VITE_PARENT_PORTAL ?? weixinPortal) === 'true'
 
 function segment(value){
   if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(value))throw new Error('无效的家长资源')

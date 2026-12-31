@@ -11,7 +11,15 @@ const tools=resolve(root,'resources/app.asar.unpacked/node_modules/wcc-exec')
 for(const output of process.argv.length>2?process.argv.slice(2):['dist/build/mp-weixin']){
   const cwd=resolve(output)
   const files=readdirSync(cwd,{recursive:true}).map(path=>'./'+path.replaceAll('\\','/'))
-  const pages=JSON.parse(readFileSync(join(cwd,'app.json'),'utf8')).pages
+  const {pages,lazyCodeLoading}=JSON.parse(readFileSync(join(cwd,'app.json'),'utf8'))
+  const project=JSON.parse(readFileSync(join(cwd,'project.config.json'),'utf8'))
+  for(const key of ['minified','minifyWXML','minifyWXSS','urlCheck']){
+    assert.equal(project.setting[key],true,'未启用 '+key)
+  }
+  assert.equal(lazyCodeLoading,'requiredComponents')
+  const crest=readFileSync(join(cwd,'static/school.png'))
+  assert(crest.length<200*1024,'微信包校徽过大')
+  console.log('微信包校徽',crest.readUInt32BE(16),'×',crest.readUInt32BE(20),crest.length,'字节')
   assert(pages.includes('pages/mark/mark')&&pages.includes('pages/sheet/sheet')&&pages.includes('pages/photo/photo')&&pages.includes('pages/attempt/attempt'))
   assert(!pages.some(p=>p.startsWith('pages/parent/')),'正式构建不得包含家长预览页')
   for(const page of pages)for(const suffix of ['.wxml','.js','.json'])assert(existsSync(join(cwd,page+suffix)),page+suffix)

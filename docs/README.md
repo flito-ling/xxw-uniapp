@@ -12,7 +12,7 @@
 | --- | --- |
 | 登录、课表、考勤和学习 | src/api/user.js、school.js、attendance.js、study.js，及对应页面和测试 |
 | 家长学习报告 | [已接入的只读查询](家长端后端API对接文档.md) 和 src/api/familyReports.js。需要前后端开关和服务端绑定 |
-| 家长微信入口 | [家长服务与验收](家长端后端API对接文档.md) 对应 src/pages/family/home.vue 和 src/api/parentPortal.js。默认关闭，独立于[预览原型](parent-prototype.html)及[初版设计](家长端小程序开发计划.md) |
+| 家长微信入口 | [家长服务与验收](家长端后端API对接文档.md) 对应 src/pages/family/home.vue 和 src/api/parentPortal.js。普通微信生产包默认开启，独立于[预览原型](parent-prototype.html)及[初版设计](家长端小程序开发计划.md) |
 
 在后端仓库根目录运行 `node scripts/api-show.mjs GET /learning-reports/family` 即可只读查阅接口。该请求依据当前会话查询，不由客户端指定学生。缺少相邻后端时注明未核实的内容。
 

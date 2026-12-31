@@ -4,13 +4,26 @@
     <button v-if="student.id && ctx.can('user:read')" class="link" :class="{ active: panel==='follow' }" :disabled="busy" @click="show('follow')">跟进记录</button>
     <button v-if="!ctx.manager && ctx.can('attendance:makeup') && ctx.can('attendance:detail') && ctx.can('attendance:read')" class="link" :class="{ active: panel==='makeup' }" :disabled="busy" @click="show('makeup')">补课签到</button>
   </view>
-  <AnalysisSummary v-if="panel==='analysis'" :ctx="ctx" :student="student.account"/>
-  <view v-else-if="panel==='invite'" class="detail">
-    {{notice}}
-    <text v-if="code" selectable user-select>{{code}}</text>
-    <button class="link" @click="code='';panel=''">关闭</button>
+  <view v-if="canInvite" class="actions">
+    <button v-if="panel!=='invite'" class="link" :disabled="busy" @click="show('invite')">签发家长邀请码</button>
+    <view v-else class="detail">
+      <view class="invite-title">{{student.real_name}}（{{student.account}}）</view>
+      <template v-if="!notice">
+        <view>请先核验监护人身份。邀请码仅限当面交付，15 分钟内有效。</view>
+        <view class="row invite-buttons">
+          <button class="link" @click="show('')">取消</button>
+          <button class="link active" @click="confirmInvite()">确认签发</button>
+        </view>
+      </template>
+      <template v-else>
+        <view>{{notice}}</view>
+        <text v-if="code" class="invite-code" selectable user-select>{{code}}</text>
+        <button v-if="!busy" class="link" @click="show('')">关闭</button>
+      </template>
+    </view>
   </view>
-  <template v-else-if="panel">
+  <AnalysisSummary v-if="panel==='analysis'" :ctx="ctx" :student="student.account"/>
+  <template v-else-if="panel==='follow' || panel==='makeup'">
     <view v-if="notice" class="detail">{{notice}}</view>
     <PageState v-if="state" :state="state" :message="message" @retry="load"/>
     <template v-else-if="panel==='follow'">
@@ -60,10 +73,9 @@
     </template>
     <button class="link" :disabled="busy" @click="load">刷新记录</button>
   </template>
-  <button v-if="portalEnabled && ctx.manager && ctx.can('user:read') && student.id && panel!=='invite'" class="link" :disabled="busy" @click="invite">签发家长邀请码</button>
 </template>
 <script setup>
-import {ref,inject} from 'vue'
+import {computed,ref,inject} from 'vue'
 import {today} from '../utils/calendar.js'
 import {statuses} from '../api/attendance.js'
 import {useTask,writeError} from '../utils/work.js'
@@ -71,27 +83,33 @@ import {methods,people,follows,addFollow,missed,makeupChoices,makeup,confirmedMa
 import AnalysisSummary from './AnalysisSummary.vue'
 import PageState from './PageState.vue'
 import {portalEnabled,issueInvite} from '../api/parentPortal.js'
-const code=ref('')
-function invite(){
-  if(busy.value)return
-  busy.value=true
-  uni.showModal({title:'已核验监护人身份？',content:'仅将一次性邀请码当面交给 '+student.real_name+'（'+student.account+'）的监护人。有效期 15 分钟。',
-    confirmText:'核验并签发',success:async r=>{
-      if(!r.confirm){busy.value=false;return}
-      panel.value='invite';code.value=''
-      try{code.value=(await issueInvite(ctx,student.id)).code;notice.value='一次有效，请勿转发到群聊。'}
-      catch(e){notice.value=writeError(e)}
-      finally{busy.value=false}
-    },fail:()=>{busy.value=false}})
-}
 const {ctx,student,groups}=defineProps({ctx:Object,student:Object,groups:Array})
 const panel=ref(''),records=ref([]),notice=ref(''),busy=ref(false),uncertain=ref(false)
+const code=ref('')
+const canInvite=computed(()=>portalEnabled && ctx.manager && ctx.can('user:read') && !!student.id)
+async function confirmInvite(){
+  if(!canInvite.value || busy.value || panel.value!=='invite' || notice.value)return
+  busy.value=true
+  notice.value='正在签发邀请码…'
+  try{
+    const invitation=await issueInvite(ctx,student.id)
+    if(typeof invitation?.code!=='string' || !/^[a-zA-Z0-9_-]{24}$/.test(invitation.code)){
+      notice.value='签发结果未确认，请联系管理员核对，勿重复签发。'
+      return
+    }
+    code.value=invitation.code
+    notice.value='已签发，15 分钟内仅可使用一次。请勿转发到群聊。'
+  }catch(e){notice.value=writeError(e) || '未能确认签发结果，请联系管理员核对。'}
+  finally{busy.value=false}
+}
 const {state,message,run}=useTask(),options=useTask()
 const person=ref('PARENT'),method=ref('WECHAT'),content=ref(''),photo=ref('')
 const persons=Object.keys(people),channels=Object.keys(methods),personNames=Object.values(people),methodNames=Object.values(methods)
 const record=ref(),source=ref(),day=ref(today()),target=ref(),targets=ref([]),remark=ref('')
 const label=a=>(groups.find(g=>g.id===a.class_id)?.class_name || '班级 #'+a.class_id)+' · 课节 #'+a.class_course_id+' · 单号 '+a.id
 function show(name){
+  if(busy.value || (name==='invite' && (!canInvite.value || panel.value==='invite')))return
+  code.value=''
   panel.value=panel.value===name?'':name
   notice.value=''
   if(['follow','makeup'].includes(panel.value))load()
@@ -183,6 +201,9 @@ async function send(){
 }
 </script>
 <style scoped>
+.invite-title{font-weight:600;margin-bottom:8rpx}
+.invite-buttons{margin-top:16rpx}
+.invite-code{display:block;margin:16rpx 0;word-break:break-all;font-family:monospace;font-weight:600}
 .entry{box-sizing:border-box;width:100%;min-height:84rpx;padding:16rpx;background:#f2f6fb;border-radius:16rpx;margin:12rpx 0;white-space:pre-wrap}
 .photo{display:block;width:220rpx;margin-top:14rpx}
 .actions { flex-wrap: wrap; margin: 16rpx 0; }

@@ -1,5 +1,6 @@
 import {readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
+import {runInNewContext} from 'node:vm'
 
 const dir=process.argv[2] || 'dist/build/mp-weixin'
 const read=path=>readFileSync(join(dir,path),'utf8')
@@ -16,7 +17,14 @@ for(const name of readdirSync(dir,{recursive:true}).filter(n=>/\.(js|json|wxml)$
 }
 if(pages.includes('pages/family/home')){
   const api=read('api/parentPortal.js')
-  if(!/exports\.portalEnabled\s*=\s*(?:!0|true)\b/.test(api))issues.push('请启用 VITE_PARENT_PORTAL 并核对编译结果')
+  // 压缩后开关可能由局部变量导出，直接验证编译结果，不加载网络请求模块。
+  const portal={}
+  runInNewContext(api,{exports:portal,require(id){
+    if(id!=='../utils/request.js')throw Error('家长模块存在未核实的依赖 '+id)
+    return {}
+  }},{timeout:1000,filename:'api/parentPortal.js'})
+  if(portal.portalEnabled!==true)issues.push('请核对微信家长入口开关及编译结果')
+  if(!read('pages/login/login.wxml').includes('/pages/family/home'))issues.push('登录页缺少家长入口')
   const request=read('utils/request.js')
   const base=key=>request.match(new RegExp(key+'\\s*:\\s*"([^"]*)"'))?.[1]
   const url=base('VITE_MP_API_BASE_URL')||base('VITE_API_BASE_URL')

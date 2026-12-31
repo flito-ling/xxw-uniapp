@@ -179,7 +179,8 @@ async function run(task){
   try{await task(valid)}
   catch(e){
     if(!valid())return
-    if(e.code===401){reset();error.value='登录失效，请重新微信登录'}
+    if(e.code===401 && !api.value)error.value='微信登录失败，请重新点击微信登录。若仍失败，请联系学校核对微信登录配置。'
+    else if(e.code===401){reset();error.value='登录失效，请重新微信登录'}
     else if(e.code===403){clear();children.value=[];child.value=null;target=focus='';error.value='绑定或内容已失效，请刷新'}
     else error.value=e.kind?'请求未确认，请刷新核对后再操作':e.message || '加载失败，请重试'
   }finally{if(valid())busy.value=false}
@@ -212,8 +213,10 @@ function login(){
   run(async valid=>{
     let credential
     // #ifdef MP-WEIXIN
-    credential=await uni.login({provider:'weixin'})
+    try{credential=await uni.login({provider:'weixin'})}
+    catch{throw new Error('未能获取微信登录凭证，请稍后重试')}
     // #endif
+    if(!valid())return
     if(!credential?.code)throw new Error('请使用微信小程序登录')
     const data=await loginParent(credential.code)
     if(!valid())return

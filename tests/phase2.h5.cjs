@@ -142,7 +142,8 @@ async function run(){
     role='ROLE_ADMINISTRATOR'
     if(portal){
       await go('classes');await tap('查看资料');await tap('签发家长邀请码')
-      await tap('核验并签发');await text('A'.repeat(24)).waitFor()
+      await tap('取消');await tap('签发家长邀请码')
+      await tap('确认签发');await text('A'.repeat(24)).waitFor()
       console.log('第三阶段教师反馈、回执、撤回和管理员签发邀请码通过')
     }
     await go('overview');await tap('缺勤与请假名单')

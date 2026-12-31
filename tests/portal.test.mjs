@@ -6,6 +6,83 @@ import {createRequire} from 'node:module'
 import {setImmediate as tick} from 'node:timers/promises'
 import {attachmentType, balances, parentApi} from '../src/api/parentPortal.js'
 
+// 运行学生资料组件的实际签发逻辑，只替换组件生命周期和学校请求。
+function inviteFixture(manager=true){
+  const script=readFileSync('src/components/StudentActions.vue','utf8').split('<script setup>')[1].split('</script>')[0]
+  const js=buildSync({
+    stdin:{contents:script+'\nexport {show,confirmInvite,code,notice,panel,busy,canInvite}',resolveDir:'src/components'},
+    loader:{'.vue':'empty'},bundle:true,write:false,platform:'node',external:['vue'],
+    define:{'import.meta.env':'{"VITE_MP_PARENT_PORTAL":"true"}','process.env.UNI_PLATFORM':'"mp-weixin"'}
+  }).outputFiles[0].text
+  const module={},calls=[]
+  const ctx={manager,can:key=>key==='user:read',call:async (...args)=>{calls.push(args);return {code:'A'.repeat(24)}}}
+  const student={id:42,real_name:'测试学生',account:'test'}
+  const require=createRequire(import.meta.url)
+  const setup=new Function('module','require','defineProps',js)
+  setup(module,id=>id==='vue'?{...require('vue'),inject(){},onUnmounted(){}}:require(id),()=>({ctx,student,groups:[]}))
+  return {p:module.exports,calls,ctx}
+}
+test('签发需先展开核验，取消不发码，确认后仅签发一次，关闭清除明文',async()=>{
+  const {p,calls}=inviteFixture()
+  p.show('invite');p.show('invite')
+  assert.equal(p.panel.value,'invite')
+  p.show('')
+  await p.confirmInvite()
+  assert.equal(calls.length,0)
+  p.show('invite')
+  const result=p.confirmInvite()
+  assert.ok(p.busy.value)
+  p.show('analysis')
+  await p.confirmInvite()
+  await result
+  await p.confirmInvite()
+  assert.deepEqual(calls,[['','/family-school/invite',{student_id:42}]])
+  assert.equal(p.panel.value,'invite')
+  assert.equal(p.code.value,'A'.repeat(24))
+  assert.equal(p.busy.value,false)
+  p.show('analysis')
+  assert.equal(p.code.value,'')
+  assert.equal(p.notice.value,'')
+})
+test('无管理权限不能进入签发流程',async()=>{
+  const {p,calls}=inviteFixture(false)
+  p.show('invite')
+  assert.equal(p.canInvite.value,false)
+  assert.equal(p.panel.value,'')
+  await p.confirmInvite()
+  assert.equal(calls.length,0)
+})
+test('签发异常回包、网络超时和拒绝均可见，不重复提交',async()=>{
+  const {p,calls,ctx}=inviteFixture()
+  for(const [err,msg] of [[null,/未确认/],[{kind:'timeout'},/未知/],[new Error('无权限'),/无权限/]]){
+    ctx.call=async()=>{calls.push(1);if(err)throw err;return {}}
+    p.show('invite');await p.confirmInvite();await p.confirmInvite()
+    assert.equal(p.code.value,'')
+    assert.match(p.notice.value,msg)
+    assert.equal(p.busy.value,false)
+    p.show('')
+  }
+  assert.equal(calls.length,3)
+})
+
+test('微信包可单独启用家长入口，显式关闭优先，其他平台不受影响',()=>{
+  const enabled=(platform,env)=>{
+    const {outputFiles}=buildSync({
+      entryPoints:['src/api/parentPortal.js'],bundle:true,write:false,platform:'node',
+      define:{'import.meta.env':JSON.stringify(env),'process.env.UNI_PLATFORM':JSON.stringify(platform)}
+    })
+    const module={exports:{}}
+    new Function('module','exports',outputFiles[0].text)(module,module.exports)
+    return module.exports.portalEnabled
+  }
+  const mp={VITE_MP_PARENT_PORTAL:'true'}
+  assert.equal(enabled('mp-weixin',mp),true)
+  assert.equal(enabled('mp-weixin',{...mp,VITE_PARENT_PORTAL:'false'}),false)
+  assert.equal(enabled('mp-weixin',{}),false)
+  assert.equal(enabled('h5',mp),false)
+  assert.equal(enabled('h5',{VITE_PARENT_PORTAL:'true'}),true)
+})
+
 // Exercise the page script and real request adapter with in-memory WeChat and HTTP boundaries.
 const script=readFileSync('src/pages/family/home.vue','utf8').split('<script setup>')[1].split('</script>')[0]
   .replace(/import .* from '@dcloudio\/uni-app'/,'')
@@ -52,6 +129,41 @@ function fixture(){
   hooks.load({})
   return {p:module.exports,hooks,uni,calls}
 }
+test('微信首次登录被拒不提示会话失效，手动重试获取新凭证',async()=>{
+  for(const statusCode of [200,401]){
+    const {p,uni,calls}=fixture()
+    const original=uni.request
+    let attempts=0
+    uni.login=async()=>({code:'wx'+(++attempts)})
+    uni.request=r=>{
+      assert.ok(r.url.endsWith('/session'))
+      assert.equal(r.data.code,'wx1')
+      r.success({statusCode,data:JSON.stringify({code:401,message:'不直接显示服务端错误'})})
+    }
+    p.login();await tick()
+    assert.equal(attempts,1)
+    assert.match(p.error.value,/微信登录失败/)
+    assert.doesNotMatch(p.error.value,/登录失效|服务端错误/)
+    assert.equal(p.api.value,null)
+    assert.equal(p.showBinding.value,false)
+    assert.equal(p.busy.value,false)
+    uni.request=original
+    p.login();await tick()
+    assert.equal(calls[0][2].code,'wx2')
+    assert.equal(p.error.value,'')
+    assert.equal(p.showBinding.value,true)
+  }
+})
+test('未获取微信凭证或等待时离开页面，不发起后台登录',async()=>{
+  const {p,uni,hooks,calls}=fixture()
+  uni.login=async()=>{throw new Error('内部错误')}
+  p.login();await tick()
+  assert.match(p.error.value,/未能获取微信登录凭证/)
+  let finish
+  uni.login=()=>new Promise(resolve=>{finish=resolve})
+  p.login();hooks.hide();finish({code:'stale'});await tick()
+  assert.equal(calls.length,0)
+})
 test('微信登录、核验、阅读及回复、拒订、多孩子切换与解绑',async()=>{
   const {p,calls,uni}=fixture()
   p.login();await tick()
