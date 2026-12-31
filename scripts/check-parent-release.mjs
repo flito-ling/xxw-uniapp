@@ -5,13 +5,17 @@ import {runInNewContext} from 'node:vm'
 const dir=process.argv[2] || 'dist/build/mp-weixin'
 const read=path=>readFileSync(join(dir,path),'utf8')
 const project=JSON.parse(read('project.config.json'))
-const pages=JSON.parse(read('app.json')).pages
+const app=JSON.parse(read('app.json'))
+const pages=app.pages
+const packagePages=['subPackages','subpackages'].flatMap(k=>(app[k]??[]).flatMap(p=>
+  p.pages.map(page=>p.root.replace(/\/+$/,'')+'/'+page.replace(/^\/+/,''))
+))
 const issues=[]
 if(project.projectname!=='新希望家校')issues.push('核对应用名称')
 if(!/^wx[0-9a-f]{16}$/i.test(project.appid))issues.push('请配置学校微信 AppID')
 if(project.setting?.urlCheck!==true)issues.push('请开启请求域名校验')
 if(!pages.includes('pages/family/home')||!pages.includes('pages/login/login'))issues.push('缺少正式入口')
-if(pages.some(p=>p.startsWith('pages/parent/')))issues.push('禁止发布预览包')
+if([...pages,...packagePages].some(p=>p.replace(/^\/+/, '').startsWith('pages/parent/')))issues.push('禁止发布预览包')
 for(const name of readdirSync(dir,{recursive:true}).filter(n=>/\.(js|json|wxml)$/.test(n))){
   if(/林知夏|林小满|启航一班/.test(read(name)))issues.push('发现预览记录 '+name)
 }
